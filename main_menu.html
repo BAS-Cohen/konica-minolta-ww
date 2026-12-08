@@ -184,45 +184,76 @@
       to   { opacity: 1; transform: translateY(0); }
     }
 
-    .other-slot textarea {
+    /* The border lives on the box, so the text area sits above the thin line and text never runs under it. */
+    .other-box {
       flex: 1 1 auto;
       min-width: 0;
       height: 54px;
-      resize: none;
-      padding: 8px 12px;
-      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
       background: #ffffff;
-      color: #111827;
       border: 1px solid #d8dee6;
       border-radius: 10px;
-      font-size: 14px;
-      font-family: inherit;
-      line-height: 1.25;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
     }
 
-    .other-slot textarea:focus {
-      outline: none;
+    .other-box:focus-within {
       border-color: #1a3a5c;
       box-shadow: 0 0 0 3px rgba(26, 58, 92, 0.12);
     }
 
-    .other-slot textarea.invalid {
+    .other-box:has(textarea.invalid) {
       border-color: #dc2626;
       box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
     }
+
+    .other-box:has(textarea:disabled) { opacity: 0.55; background: #f9fafb; }
+
+    .other-slot textarea {
+      flex: 1 1 auto;
+      width: 100%;
+      min-width: 0;
+      min-height: 0;
+      resize: none;
+      padding: 6px 12px;
+      overflow-y: auto;
+      background: transparent;
+      color: #111827;
+      border: 0;
+      outline: none;
+      font-size: 14px;
+      font-family: inherit;
+      line-height: 1.2;
+    }
+
+    .other-slot textarea:disabled { cursor: not-allowed; }
+
+    /* A thin line along the bottom of the box. It fills as characters are typed. */
+    .meter {
+      flex: 0 0 2px;
+      margin: 0 12px 4px;
+      height: 2px;
+      border-radius: 2px;
+      background: #e6ebf1;
+      overflow: hidden;
+    }
+
+    .meter span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      border-radius: 2px;
+      background: linear-gradient(90deg, #1a3a5c, #3b82f6);
+      transition: width 0.15s ease, background 0.2s ease;
+    }
+
+    .meter.limit span { background: linear-gradient(90deg, #b45309, #f59e0b); }
 
     .other-slot textarea::placeholder { font-size: 13px; }
     .other-slot textarea.invalid::placeholder { color: #dc2626; }
 
     /* When the hint fits on one line and the box is empty, centre it up and down. */
-    .other-slot textarea.center:placeholder-shown { padding-top: 17px; padding-bottom: 0; overflow: hidden; }
-
-    .other-slot textarea:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-      background: #f9fafb;
-    }
+    .other-slot textarea.center:placeholder-shown { padding-top: 14px; padding-bottom: 0; overflow: hidden; }
 
     .send-btn {
       position: relative;
@@ -402,12 +433,15 @@
 
 
     <div class="other-slot" id="otherSlot">
-      <textarea
-        id="otherText"
-        maxlength="100"
-        placeholder="Tell us what you need help with"
-        aria-label="Describe what you need help with"
-      ></textarea>
+      <div class="other-box">
+        <textarea
+          id="otherText"
+          maxlength="100"
+          placeholder="Tell us what you need help with"
+          aria-label="Describe what you need help with, up to 100 characters"
+        ></textarea>
+        <div class="meter" id="meter" aria-hidden="true"><span id="meterFill"></span></div>
+      </div>
 
       <button type="button" class="send-btn" id="sendBtn" aria-label="Send">
         <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true">
@@ -430,6 +464,9 @@
       const otherBtn = document.getElementById('otherBtn');
       const otherSlot = document.getElementById('otherSlot');
       const otherText = document.getElementById('otherText');
+      const meter = document.getElementById('meter');
+      const meterFill = document.getElementById('meterFill');
+      const MAX_CHARS = 100;
       const sendBtn = document.getElementById('sendBtn');
       const status = document.getElementById('status');
 
@@ -498,6 +535,10 @@
       window.addEventListener('resize', fitPlaceholder);
 
       otherText.addEventListener('input', function () {
+        const used = this.value.length;
+        meterFill.style.width = Math.min(100, Math.round((used / MAX_CHARS) * 100)) + '%';
+        meter.classList.toggle('limit', used >= Math.round(MAX_CHARS * 0.9));
+        this.title = used + ' / ' + MAX_CHARS;
         this.classList.remove('invalid');
         if (!blocking) { sendBtn.classList.remove('error'); }
         setStatus('');
