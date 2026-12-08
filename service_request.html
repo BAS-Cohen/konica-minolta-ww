@@ -156,6 +156,9 @@
       80% { transform: translateX(3px); }
     }
 
+    .submit-btn { min-height: 40px; text-align: left; line-height: 1.3; }
+    .submit-btn.error { cursor: not-allowed; }
+
     .submit-btn.submitted {
       cursor: default;
       transform: none;
@@ -315,6 +318,7 @@
       };
 
       let errorTimer = null;
+      let blocking = false;
       let locked = false;
 
       function setStatus(message) {
@@ -325,9 +329,11 @@
 
       function clearErrors() {
         if (locked) { return; }
-        clearTimeout(errorTimer);
-        submitBtn.classList.remove('error');
-        btnLabel.textContent = DEFAULT_LABEL;
+        if (!blocking) {
+          clearTimeout(errorTimer);
+          submitBtn.classList.remove('error');
+          btnLabel.textContent = DEFAULT_LABEL;
+        }
 
         Object.keys(fields).forEach(function (key) {
           fields[key].classList.remove('invalid');
@@ -337,25 +343,30 @@
         setStatus('');
       }
 
-      function fail(key, message) {
+      const ERROR_MS = 2500;
+
+      // A validation message replaces the submit button for a moment and blocks it, then the button returns.
+      function showButtonError(message) {
         clearTimeout(errorTimer);
-
-        const field = fields[key];
-        field.classList.add('invalid');
-        field.setAttribute('aria-invalid', 'true');
-
-        setStatus(message);
-
+        blocking = true;
+        submitBtn.disabled = true;
         submitBtn.classList.remove('error');
         void submitBtn.offsetWidth;
         submitBtn.classList.add('error');
-        btnLabel.textContent = 'Check the highlighted field';
-
+        btnLabel.textContent = message;
         errorTimer = setTimeout(function () {
+          blocking = false;
+          submitBtn.disabled = false;
           submitBtn.classList.remove('error');
           btnLabel.textContent = DEFAULT_LABEL;
-        }, ERROR_RESET_MS);
+        }, ERROR_MS);
+      }
 
+      function fail(key, message) {
+        const field = fields[key];
+        field.classList.add('invalid');
+        field.setAttribute('aria-invalid', 'true');
+        showButtonError(message);
         field.focus();
       }
 
@@ -414,7 +425,7 @@
 
       form.addEventListener('submit', function (e) {
         e.preventDefault();
-        if (locked) { return; }
+        if (locked || blocking) { return; }
 
         const name = fields.contactName.value.trim();
         const cc = fields.countryCode.value.trim();
@@ -440,7 +451,7 @@
           const expected = rule.min === rule.max
             ? rule.max + ' digits'
             : rule.min + ' to ' + rule.max + ' digits';
-          fail('contactPhone', 'Enter a ' + (rule.name ? rule.name + ' ' : '') + 'phone number, ' + expected + ' without the country code.');
+          fail('contactPhone', 'Enter ' + (rule.name ? (/^[AEIOU]/i.test(rule.name) ? 'an ' : 'a ') + rule.name + ' ' : 'a ') + 'phone number, ' + expected + ' without the country code.');
           return;
         }
 
