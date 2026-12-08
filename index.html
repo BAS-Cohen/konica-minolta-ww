@@ -821,7 +821,7 @@
   <script>
     (function () {
       // The chat panel size is worked out from the screen when the page loads.
-      // Phones, including phones held sideways, get a panel that fills the width and most of the height.
+      // Phones, including phones held sideways, get a panel that is large but leaves a margin round the edges.
       // Larger screens get a slightly bigger panel than before (360 x 560).
       var vw = window.innerWidth || document.documentElement.clientWidth;
       var vh = window.innerHeight || document.documentElement.clientHeight;
@@ -829,9 +829,11 @@
       var panel;
 
       if (isPhone) {
+        // Large enough to read comfortably, but with a visible gap round the edges:
+        // 20px each side, about three quarters of the screen height, and never taller than the screen.
         panel = {
-          width: Math.min(vw - 24, 440),
-          height: Math.min(vh - 24, Math.max(320, Math.min(vh - 100, 640)))
+          width: Math.min(vw - 40, 380),
+          height: Math.min(vh - 24, Math.max(360, Math.min(Math.round(vh * 0.78), 560)))
         };
       } else {
         panel = {
