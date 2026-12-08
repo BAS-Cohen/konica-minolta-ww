@@ -158,6 +158,9 @@
       80% { transform: translateX(3px); }
     }
 
+    .submit-btn { min-height: 40px; text-align: left; line-height: 1.3; }
+    .submit-btn.error { cursor: not-allowed; }
+
     .submit-btn.submitted {
       cursor: default;
       transform: none;
@@ -230,7 +233,7 @@
 
     <div class="form-group">
       <label for="extraNotes">Anything else we should know about your issue? <span class="optional">(optional)</span></label>
-      <textarea id="extraNotes" placeholder="Anything that will help the consultant before they call." maxlength="300"></textarea>
+      <textarea id="extraNotes" placeholder="Anything that will help the team member before they call." maxlength="300"></textarea>
     </div>
 
     <button type="submit" class="submit-btn" id="submitBtn">
@@ -269,6 +272,7 @@
       const status = document.getElementById('status');
 
       let errorTimer = null;
+      let blocking = false;
       let locked = false;
 
       function rule() {
@@ -291,9 +295,11 @@
 
       function clearErrors() {
         if (locked) { return; }
-        clearTimeout(errorTimer);
-        submitBtn.classList.remove('error');
-        btnLabel.textContent = DEFAULT_LABEL;
+        if (!blocking) {
+          clearTimeout(errorTimer);
+          submitBtn.classList.remove('error');
+          btnLabel.textContent = DEFAULT_LABEL;
+        }
         countryCode.classList.remove('invalid');
         phone.classList.remove('invalid');
         phoneHint.classList.remove('invalid');
@@ -301,25 +307,30 @@
         setStatus('');
       }
 
-      function fail(field, message) {
+      const ERROR_MS = 2500;
+
+      // A validation message replaces the submit button for a moment and blocks it, then the button returns.
+      function showButtonError(message) {
         clearTimeout(errorTimer);
-
-        field.classList.add('invalid');
-        field.setAttribute('aria-invalid', 'true');
-        phoneHint.classList.add('invalid');
-        phoneHint.textContent = message;
-        setStatus(message);
-
+        blocking = true;
+        submitBtn.disabled = true;
         submitBtn.classList.remove('error');
         void submitBtn.offsetWidth;
         submitBtn.classList.add('error');
-        btnLabel.textContent = 'Check the number';
-
+        btnLabel.textContent = message;
         errorTimer = setTimeout(function () {
+          blocking = false;
+          submitBtn.disabled = false;
           submitBtn.classList.remove('error');
           btnLabel.textContent = DEFAULT_LABEL;
-        }, ERROR_RESET_MS);
+        }, ERROR_MS);
+      }
 
+      function fail(field, message) {
+        field.classList.add('invalid');
+        field.setAttribute('aria-invalid', 'true');
+        phoneHint.classList.add('invalid');
+        showButtonError(message);
         field.focus();
       }
 
@@ -355,7 +366,7 @@
 
       form.addEventListener('submit', function (e) {
         e.preventDefault();
-        if (locked) { return; }
+        if (locked || blocking) { return; }
 
         const cc = countryCode.value.trim();
 
@@ -376,7 +387,7 @@
           const expected = r.min === r.max
             ? r.max + ' digits'
             : r.min + ' to ' + r.max + ' digits';
-          fail(phone, 'Enter a ' + (r.name ? r.name + ' ' : '') + 'number, ' + expected + ' without the country code.');
+          fail(phone, 'Enter ' + (r.name ? (/^[AEIOU]/i.test(r.name) ? 'an ' : 'a ') + r.name + ' ' : 'a ') + 'number, ' + expected + ' without the country code.');
           return;
         }
 
