@@ -170,85 +170,59 @@
     .badge .icon-path { transition: opacity 0.15s ease; }
     .option-btn.selected .badge .icon-path { opacity: 0; }
 
-    .option-btn.open {
-      border-color: #1a3a5c;
-      background: #eef4fb;
-      font-weight: 600;
+    .other-slot { display: none; }
+
+    .other-slot.show {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+      animation: slotIn 0.22s ease both;
     }
 
-    .option-btn.open .badge { background: #1a3a5c; color: #ffffff; }
-    .option-btn.open .chev { opacity: 1; transform: rotate(90deg); color: #1a3a5c; }
-
-    .other-panel {
-      max-height: 0;
-      opacity: 0;
-      overflow: hidden;
-      transition: max-height 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, margin-top 0.3s ease;
-      margin-top: 0;
+    @keyframes slotIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to   { opacity: 1; transform: translateY(0); }
     }
 
-    .other-panel.show { max-height: 220px; opacity: 1; margin-top: 8px; }
-
-    .other-panel textarea {
-      width: 100%;
-      min-height: 70px;
+    .other-slot textarea {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 54px;
       resize: none;
-      padding: 11px 12px;
+      padding: 8px 12px;
+      overflow-y: auto;
       background: #ffffff;
       color: #111827;
       border: 1px solid #d8dee6;
       border-radius: 10px;
       font-size: 14px;
       font-family: inherit;
-      line-height: 1.4;
+      line-height: 1.25;
       transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
 
-    .other-panel textarea:focus {
+    .other-slot textarea:focus {
       outline: none;
       border-color: #1a3a5c;
       box-shadow: 0 0 0 3px rgba(26, 58, 92, 0.12);
     }
 
-    .other-panel textarea.invalid {
+    .other-slot textarea.invalid {
       border-color: #dc2626;
       box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
     }
 
-    .other-panel textarea:disabled {
+    .other-slot textarea::placeholder { font-size: 13px; }
+    .other-slot textarea.invalid::placeholder { color: #dc2626; }
+
+    /* When the hint fits on one line and the box is empty, centre it up and down. */
+    .other-slot textarea.center:placeholder-shown { padding-top: 17px; padding-bottom: 0; overflow: hidden; }
+
+    .other-slot textarea:disabled {
       opacity: 0.55;
       cursor: not-allowed;
       background: #f9fafb;
     }
-
-    .meter {
-      margin-top: 6px;
-      height: 3px;
-      border-radius: 3px;
-      background: #e6ebf1;
-      overflow: hidden;
-    }
-
-    .meter span {
-      display: block;
-      height: 100%;
-      width: 0%;
-      border-radius: 3px;
-      background: linear-gradient(90deg, #1a3a5c, #3b82f6);
-      transition: width 0.18s ease, background 0.2s ease;
-    }
-
-    .meter.limit span { background: linear-gradient(90deg, #b45309, #f59e0b); }
-
-    .counter {
-      margin-top: 4px;
-      font-size: 11px;
-      color: #6b7280;
-      text-align: right;
-      transition: color 0.2s ease;
-    }
-
-    .counter.limit { color: #b45309; }
 
     .send-btn {
       position: relative;
@@ -328,13 +302,10 @@
     .send-btn.submitted .tick { opacity: 1; transform: scale(1); }
     .send-btn.submitted .tick path { stroke-dashoffset: 0; }
 
-    .compose { display: flex; gap: 8px; align-items: flex-end; }
-    .compose textarea { flex: 1 1 auto; min-width: 0; height: 44px; min-height: 44px; max-height: 84px; padding: 11px 12px; overflow-y: auto; }
-
     .send-btn {
-      flex: 0 0 44px;
-      width: 44px;
-      height: 44px;
+      flex: 0 0 48px;
+      width: 48px;
+      height: auto;
       margin-top: 0;
       padding: 0;
       gap: 0;
@@ -358,7 +329,6 @@
     .send-btn.error { animation: none; }
     .send-btn.error .arrow { stroke: #b91c1c; }
     .send-btn:disabled:not(.submitted) { cursor: not-allowed; }
-    .other-panel textarea.invalid::placeholder { color: #dc2626; }
 
     .status {
       margin-top: 8px;
@@ -379,7 +349,6 @@
       .tick { opacity: 0; }
       .send-btn.submitted .tick { opacity: 1; }
       .send-btn.submitted .tick path { stroke-dashoffset: 0; }
-      .other-panel { transition: none; }
     }
   </style>
 </head>
@@ -431,10 +400,8 @@
       <span class="chev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
     </button>
 
-  </div>
 
-  <div class="other-panel" id="otherPanel">
-    <div class="compose">
+    <div class="other-slot" id="otherSlot">
       <textarea
         id="otherText"
         maxlength="100"
@@ -451,25 +418,18 @@
         </svg>
       </button>
     </div>
-
-    <div class="meter" id="meter"><span id="meterFill"></span></div>
-    <div class="counter" id="counter">0 / 100</div>
   </div>
 
   <div id="status" class="status" role="status" aria-live="polite"></div>
 
   <script>
     (function () {
-      const MAX_CHARS = 100;
       const ERROR_RESET_MS = 2500;
 
       const buttons = Array.from(document.querySelectorAll('.option-btn'));
       const otherBtn = document.getElementById('otherBtn');
-      const otherPanel = document.getElementById('otherPanel');
+      const otherSlot = document.getElementById('otherSlot');
       const otherText = document.getElementById('otherText');
-      const counter = document.getElementById('counter');
-      const meter = document.getElementById('meter');
-      const meterFill = document.getElementById('meterFill');
       const sendBtn = document.getElementById('sendBtn');
       const status = document.getElementById('status');
 
@@ -477,6 +437,15 @@
       let locked = false;
       let blocking = false;
       const DEFAULT_PLACEHOLDER = otherText.placeholder;
+      const measure = document.createElement('canvas').getContext('2d');
+
+      // Centres the hint only when it fits on one line, so a longer message can still use both lines.
+      function fitPlaceholder() {
+        const style = getComputedStyle(otherText);
+        measure.font = '13px ' + style.fontFamily;
+        const room = otherText.clientWidth - 24;
+        otherText.classList.toggle('center', room > 0 && measure.measureText(otherText.placeholder).width <= room);
+      }
 
       function setStatus(message) {
         status.textContent = message || '';
@@ -510,39 +479,35 @@
 
           if (send(this.getAttribute('data-value'))) {
             this.classList.add('selected');
-            otherPanel.classList.remove('show');
-            otherBtn.classList.remove('open');
             lockAll();
           }
         });
       });
 
+      // "Something else" turns into the text box in the same place, so the window does not get taller.
       otherBtn.addEventListener('click', function () {
         if (locked) { return; }
 
-        const isOpen = otherPanel.classList.toggle('show');
-        otherBtn.classList.toggle('open', isOpen);
+        otherBtn.style.display = 'none';
+        otherSlot.classList.add('show');
+        fitPlaceholder();
         setStatus('');
-
-        if (isOpen) { otherText.focus(); }
+        otherText.focus();
       });
 
+      window.addEventListener('resize', fitPlaceholder);
+
       otherText.addEventListener('input', function () {
-        const used = this.value.length;
-        const pct = Math.round((used / MAX_CHARS) * 100);
-
-        counter.textContent = used + ' / ' + MAX_CHARS;
-        meterFill.style.width = pct + '%';
-
-        const atLimit = used >= MAX_CHARS;
-        counter.classList.toggle('limit', atLimit);
-        meter.classList.toggle('limit', atLimit);
-
-        this.style.height = 'auto';
-        this.style.height = Math.min(this.scrollHeight + 2, 84) + 'px';
         this.classList.remove('invalid');
         if (!blocking) { sendBtn.classList.remove('error'); }
         setStatus('');
+      });
+
+      otherText.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendBtn.click();
+        }
       });
 
       sendBtn.addEventListener('click', function () {
@@ -557,6 +522,7 @@
           sendBtn.disabled = true;
           otherText.classList.add('invalid');
           otherText.placeholder = 'Type what you need help with first.';
+          fitPlaceholder();
 
           sendBtn.classList.remove('error');
           void sendBtn.offsetWidth;
@@ -568,6 +534,7 @@
             sendBtn.classList.remove('error');
             otherText.classList.remove('invalid');
             otherText.placeholder = DEFAULT_PLACEHOLDER;
+            fitPlaceholder();
           }, ERROR_RESET_MS);
 
           otherText.focus();
@@ -575,8 +542,6 @@
         }
 
         if (send(value)) {
-          otherBtn.classList.remove('open');
-          otherBtn.classList.add('selected');
           lockAll();
           sendBtn.classList.remove('error');
           sendBtn.classList.add('submitted');
