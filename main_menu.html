@@ -328,6 +328,38 @@
     .send-btn.submitted .tick { opacity: 1; transform: scale(1); }
     .send-btn.submitted .tick path { stroke-dashoffset: 0; }
 
+    .compose { display: flex; gap: 8px; align-items: flex-end; }
+    .compose textarea { flex: 1 1 auto; min-width: 0; height: 44px; min-height: 44px; max-height: 84px; padding: 11px 12px; overflow-y: auto; }
+
+    .send-btn {
+      flex: 0 0 44px;
+      width: 44px;
+      height: 44px;
+      margin-top: 0;
+      padding: 0;
+      gap: 0;
+      justify-content: center;
+    }
+
+    .send-btn .tick { position: absolute; }
+
+    .send-btn .arrow {
+      flex: 0 0 auto;
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: #ffffff;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .send-btn.submitted .arrow { display: none; }
+    .send-btn.error { animation: none; }
+    .send-btn.error .arrow { stroke: #b91c1c; }
+    .send-btn:disabled:not(.submitted) { cursor: not-allowed; }
+    .other-panel textarea.invalid::placeholder { color: #dc2626; }
+
     .status {
       margin-top: 8px;
       font-size: 12px;
@@ -402,22 +434,26 @@
   </div>
 
   <div class="other-panel" id="otherPanel">
-    <textarea
-      id="otherText"
-      maxlength="100"
-      placeholder="Tell us what you need help with"
-      aria-label="Describe what you need help with"
-    ></textarea>
+    <div class="compose">
+      <textarea
+        id="otherText"
+        maxlength="100"
+        placeholder="Tell us what you need help with"
+        aria-label="Describe what you need help with"
+      ></textarea>
+
+      <button type="button" class="send-btn" id="sendBtn" aria-label="Send">
+        <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 12h13M13 6l6 6-6 6"/>
+        </svg>
+        <svg class="tick" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M4 10.5 8 14.5 16 5.5"/>
+        </svg>
+      </button>
+    </div>
 
     <div class="meter" id="meter"><span id="meterFill"></span></div>
     <div class="counter" id="counter">0 / 100</div>
-
-    <button type="button" class="send-btn" id="sendBtn">
-      <span id="sendLabel">Send</span>
-      <svg class="tick" viewBox="0 0 20 20" aria-hidden="true">
-        <path d="M4 10.5 8 14.5 16 5.5"/>
-      </svg>
-    </button>
   </div>
 
   <div id="status" class="status" role="status" aria-live="polite"></div>
@@ -425,7 +461,7 @@
   <script>
     (function () {
       const MAX_CHARS = 100;
-      const ERROR_RESET_MS = 2000;
+      const ERROR_RESET_MS = 2500;
 
       const buttons = Array.from(document.querySelectorAll('.option-btn'));
       const otherBtn = document.getElementById('otherBtn');
@@ -435,11 +471,12 @@
       const meter = document.getElementById('meter');
       const meterFill = document.getElementById('meterFill');
       const sendBtn = document.getElementById('sendBtn');
-      const sendLabel = document.getElementById('sendLabel');
       const status = document.getElementById('status');
 
       let errorTimer = null;
       let locked = false;
+      let blocking = false;
+      const DEFAULT_PLACEHOLDER = otherText.placeholder;
 
       function setStatus(message) {
         status.textContent = message || '';
@@ -501,31 +538,36 @@
         counter.classList.toggle('limit', atLimit);
         meter.classList.toggle('limit', atLimit);
 
+        this.style.height = 'auto';
+        this.style.height = Math.min(this.scrollHeight + 2, 84) + 'px';
         this.classList.remove('invalid');
-        sendBtn.classList.remove('error');
-        sendLabel.textContent = 'Send';
-        clearTimeout(errorTimer);
+        if (!blocking) { sendBtn.classList.remove('error'); }
         setStatus('');
       });
 
       sendBtn.addEventListener('click', function () {
-        if (locked) { return; }
+        if (locked || blocking) { return; }
 
         const value = otherText.value.trim();
 
         if (value.length === 0) {
+          // The message shows in the empty text box for a moment and the arrow is blocked, so the panel never grows.
           clearTimeout(errorTimer);
+          blocking = true;
+          sendBtn.disabled = true;
           otherText.classList.add('invalid');
-          setStatus('Type what you need help with before sending.');
+          otherText.placeholder = 'Type what you need help with first.';
 
           sendBtn.classList.remove('error');
           void sendBtn.offsetWidth;
           sendBtn.classList.add('error');
-          sendLabel.textContent = 'Type something first';
 
           errorTimer = setTimeout(function () {
+            blocking = false;
+            sendBtn.disabled = false;
             sendBtn.classList.remove('error');
-            sendLabel.textContent = 'Send';
+            otherText.classList.remove('invalid');
+            otherText.placeholder = DEFAULT_PLACEHOLDER;
           }, ERROR_RESET_MS);
 
           otherText.focus();
@@ -538,7 +580,6 @@
           lockAll();
           sendBtn.classList.remove('error');
           sendBtn.classList.add('submitted');
-          sendLabel.textContent = 'Sent';
         }
       });
     })();
