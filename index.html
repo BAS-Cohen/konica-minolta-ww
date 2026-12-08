@@ -819,14 +819,39 @@
 
   <!-- Bland web chat widget -->
   <script>
-    window.blandSettings = {
-      widget_id: "5ad9a72d-4524-4d31-bff2-6c39054636b6",
-      styles: { dimensions: { panel: { width: 315, height: 480 } } },
-      default_chat: true,
-      auto_open: true,
-      auto_open_message: "Hi! Questions about a device? Chat with us.",
-      persist_open: true
-    };
+    (function () {
+      // The chat panel size is worked out from the screen when the page loads.
+      // Phones, including phones held sideways, get a panel that fills the width and most of the height.
+      // Larger screens get a slightly bigger panel than before (360 x 560).
+      var vw = window.innerWidth || document.documentElement.clientWidth;
+      var vh = window.innerHeight || document.documentElement.clientHeight;
+      var isPhone = vw <= 600 || vh <= 500;
+      var panel;
+
+      if (isPhone) {
+        panel = {
+          width: Math.min(vw - 24, 440),
+          height: Math.min(vh - 24, Math.max(320, Math.min(vh - 100, 640)))
+        };
+      } else {
+        panel = {
+          width: 360,
+          height: Math.max(420, Math.min(560, vh - 120))
+        };
+      }
+
+      panel.width = Math.round(panel.width);
+      panel.height = Math.round(panel.height);
+
+      window.blandSettings = {
+        widget_id: "5ad9a72d-4524-4d31-bff2-6c39054636b6",
+        styles: { dimensions: { panel: panel } },
+        default_chat: true,
+        auto_open: true,
+        auto_open_message: "Hi! Questions about a device? Chat with us.",
+        persist_open: true
+      };
+    })();
   </script>
 
   <script src="https://widget.bland.ai/loader.js" defer></script>
