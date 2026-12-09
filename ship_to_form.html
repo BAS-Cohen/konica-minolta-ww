@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Ship-To Address</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: transparent; padding: 12px 16px; }
+    .heading { font-size: 14px; font-weight: 600; color: #1a1a2e; margin-bottom: 12px; }
+    .row { display: flex; gap: 10px; }
+    .form-group { margin-bottom: 10px; flex: 1 1 0; min-width: 0; }
+    .form-group.narrow { flex: 0 0 34%; }
+    label { display: block; font-size: 12px; font-weight: 500; color: #4b5563; margin-bottom: 4px; }
+    input[type="text"], select {
+      width: 100%; padding: 10px 12px; background: white; color: #111827; border: 1px solid #d1d5db;
+      border-radius: 8px; font-size: 14px; font-family: inherit; transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s;
+    }
+    input[type="text"]:focus, select:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+    .invalid { border-color: #dc2626 !important; box-shadow: 0 0 0 3px rgba(220,38,38,0.1) !important; }
+    input:disabled, select:disabled { opacity: 0.55; cursor: not-allowed; background: #f9fafb; }
+    input::placeholder { color: #9ca3af; }
+    .submit-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px;
+      padding: 11px 14px; background: #1a3a5c; color: #fff; border: 1px solid #1a3a5c; border-radius: 8px;
+      font-size: 14px; font-family: inherit; font-weight: 600; cursor: pointer; margin-top: 4px; text-align: left; line-height: 1.3;
+      transition: background 0.2s, border-color 0.2s, color 0.2s;
+    }
+    .submit-btn:hover:not(:disabled):not(.error) { background: #254d73; border-color: #254d73; }
+    .submit-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(59,130,246,0.35); }
+    .submit-btn.error { background: #fef2f2; border-color: #dc2626; color: #b91c1c; cursor: not-allowed; animation: shake 0.4s ease; }
+    @keyframes shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(3px); } }
+    .submit-btn.submitted { background: #1a3a5c; border-color: #1a3a5c; color: #fff; cursor: default; opacity: 1; }
+    .submit-btn:disabled { opacity: 1; }
+    .status { margin-top: 8px; font-size: 12px; padding: 8px 12px; border-radius: 6px; display: none; }
+    .status.show { display: block; background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <p class="heading">Enter the new ship-to address:</p>
+
+  <form id="shipForm" novalidate>
+    <div class="row">
+      <div class="form-group narrow">
+        <label for="house">House number</label>
+        <input type="text" id="house" placeholder="80" maxlength="10" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label for="street">Street</label>
+        <input type="text" id="street" placeholder="Grand Boulevard" maxlength="60" autocomplete="address-line1">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="street2">Unit, suite or level (optional)</label>
+      <input type="text" id="street2" placeholder="Unit 8" maxlength="40" autocomplete="address-line2">
+    </div>
+
+    <div class="form-group">
+      <label for="city">Suburb or city</label>
+      <input type="text" id="city" placeholder="Joondalup" maxlength="40" autocomplete="address-level2">
+    </div>
+
+    <div class="row">
+      <div class="form-group">
+        <label for="state">State or region</label>
+        <input type="text" id="state" list="stateList" placeholder="WA" maxlength="10" autocomplete="address-level1">
+        <datalist id="stateList">
+          <option value="NSW"><option value="VIC"><option value="QLD"><option value="SA">
+          <option value="WA"><option value="TAS"><option value="NT"><option value="ACT">
+        </datalist>
+      </div>
+      <div class="form-group">
+        <label for="postcode">Postcode</label>
+        <input type="text" id="postcode" placeholder="6027" maxlength="10" autocomplete="postal-code">
+      </div>
+    </div>
+
+    <button type="submit" class="submit-btn" id="submitBtn">
+      <span id="btnLabel">Use this address</span>
+    </button>
+  </form>
+  <div id="status" class="status" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const DEFAULT_LABEL = 'Use this address';
+      const form = document.getElementById('shipForm');
+      const f = {
+        house: document.getElementById('house'), street: document.getElementById('street'), street2: document.getElementById('street2'),
+        city: document.getElementById('city'), state: document.getElementById('state'), postcode: document.getElementById('postcode')
+      };
+      const submitBtn = document.getElementById('submitBtn');
+      const btnLabel = document.getElementById('btnLabel');
+      const status = document.getElementById('status');
+      let locked = false, blocking = false, timer = null;
+
+      // The chat message is pipe-delimited, so pipes are stripped from every value.
+      const clean = (v) => String(v || '').replace(/[|]/g, ' ').replace(/\s+/g, ' ').trim();
+
+      function setStatus(m) { status.textContent = m || ''; status.classList.toggle('show', Boolean(m)); }
+
+      function clearErrors() {
+        if (locked) { return; }
+        Object.keys(f).forEach(function (k) { f[k].classList.remove('invalid'); });
+        setStatus('');
+      }
+
+      function fail(el, message) {
+        clearTimeout(timer);
+        blocking = true;
+        el.classList.add('invalid');
+        submitBtn.disabled = true;
+        submitBtn.classList.remove('error');
+        void submitBtn.offsetWidth;
+        submitBtn.classList.add('error');
+        btnLabel.textContent = message;
+        el.focus();
+        timer = setTimeout(function () {
+          blocking = false;
+          submitBtn.disabled = false;
+          submitBtn.classList.remove('error');
+          btnLabel.textContent = DEFAULT_LABEL;
+        }, 2500);
+      }
+
+      f.postcode.addEventListener('input', function () { this.value = this.value.replace(/[^a-zA-Z0-9 ]/g, '').toUpperCase().slice(0, 10); clearErrors(); });
+      ['house', 'street', 'street2', 'city'].forEach(function (k) { f[k].addEventListener('input', clearErrors); });
+      f.state.addEventListener('input', clearErrors);
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (locked || blocking) { return; }
+
+        const v = { house: clean(f.house.value), street: clean(f.street.value), street2: clean(f.street2.value), city: clean(f.city.value), state: clean(f.state.value), postcode: f.postcode.value.trim() };
+
+        if (!v.street) { fail(f.street, 'Please enter the street.'); return; }
+        if (!v.city) { fail(f.city, 'Please enter the suburb or city.'); return; }
+        if (!v.state) { fail(f.state, 'Please enter the state or region.'); return; }
+        if (v.postcode.replace(/ /g, '').length < 3) { fail(f.postcode, 'Please enter a valid postcode.'); return; }
+
+        try {
+          parent.window.postMessage(
+            'widget-message:House Number: ' + v.house + ' | Street: ' + v.street + ' | Street 2: ' + v.street2 +
+            ' | City: ' + v.city + ' | State: ' + v.state + ' | Postcode: ' + v.postcode,
+            '*'
+          );
+          locked = true;
+          Object.keys(f).forEach(function (k) { f[k].disabled = true; });
+          submitBtn.disabled = true;
+          submitBtn.classList.add('submitted');
+          btnLabel.textContent = 'Address sent';
+        } catch (err) {
+          console.error(err);
+          setStatus('Unable to connect to chat widget.');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
