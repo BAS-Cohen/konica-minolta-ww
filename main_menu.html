@@ -590,5 +590,28 @@
       });
     })();
   </script>
+  <script>
+    // Reports this page's height to the parent widget. Bland documents no resize message, so this sends the common formats
+    // and does nothing if the widget ignores them. None of them use the widget-message: prefix, so no chat message is created.
+    (function () {
+      var last = 0;
+      function report() {
+        var h = Math.ceil(Math.max(document.body.scrollHeight, document.documentElement.scrollHeight));
+        if (h === last || !window.parent || window.parent === window) { return; }
+        last = h;
+        try {
+          window.parent.postMessage({ type: 'resize', height: h }, '*');
+          window.parent.postMessage({ type: 'iframe-resize', height: h }, '*');
+          window.parent.postMessage({ type: 'widget-resize', height: h }, '*');
+          window.parent.postMessage('widget-height:' + h, '*');
+          window.parent.postMessage('iframe-height:' + h, '*');
+        } catch (e) { /* ignore */ }
+      }
+      window.addEventListener('load', report);
+      window.addEventListener('resize', report);
+      if (window.ResizeObserver) { new ResizeObserver(report).observe(document.body); }
+      setTimeout(report, 300);
+    })();
+  </script>
 </body>
 </html>
