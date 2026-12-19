@@ -173,20 +173,6 @@
   </style>
 </head>
 <body>
-  <div id="dbg" style="font:10px/1.4 monospace;background:#fffbe6;border:1px solid #e5c100;color:#333;padding:6px;margin-bottom:8px;word-break:break-all;"></div>
-  <script>
-    // TEMPORARY DEBUG: shows what the page received from Bland. Remove before shipping.
-    (function () {
-      var q = new URLSearchParams(window.location.search);
-      var names = ['serial_number', 'prev_serial_code', 'fallbackSerial', 'post_code', 'prev_post_code', 'fallbackPost'];
-      var lines = ['href: ' + window.location.href, 'query: ' + (window.location.search || '(none)')];
-      names.forEach(function (n) { lines.push(n + ' = ' + (q.has(n) ? JSON.stringify(q.get(n)) : '(not sent)')); });
-      var all = []; q.forEach(function (v, k) { all.push(k); });
-      lines.push('all names received: ' + (all.length ? all.join(', ') : '(none)'));
-      document.getElementById('dbg').textContent = lines.join('\n');
-      document.getElementById('dbg').style.whiteSpace = 'pre-wrap';
-    })();
-  </script>
   <p class="heading">Look up your device:</p>
 
   <form id="lookupForm" novalidate>
