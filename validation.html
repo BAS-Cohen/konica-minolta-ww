@@ -339,5 +339,34 @@
       });
     })();
   </script>
+  <script>
+    // Prefills the form from URL parameters Bland sends (component variables serial_number, post_code, and the prev_ and fallback versions of each),
+    // so a retry keeps what the user already gave and only the wrong or missing part needs fixing.
+    (function () {
+      function param(name) {
+        var v = new URLSearchParams(window.location.search).get(name);
+        if (v === null) { return ''; }
+        v = v.trim();
+        // An unfilled variable can arrive empty, as "null", or as a {{template}}.
+        if (!v || /^(null|undefined)$/i.test(v) || /^\{\{.*\}\}$/.test(v)) { return ''; }
+        return v;
+      }
+      // The first of these names that holds a real value wins.
+      function first(names) {
+        for (var i = 0; i < names.length; i++) { var v = param(names[i]); if (v) { return v; } }
+        return '';
+      }
+      var serialEl = document.getElementById('serial');
+      var postEl = document.getElementById('postcode');
+      var unknown = document.getElementById('unknown');
+      if (!serialEl || !postEl || (unknown && unknown.checked)) { return; }
+      var serial = first(['serial_number', 'prev_serial_code', 'fallbackSerial']).replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 18);
+      var post = first(['post_code', 'prev_post_code', 'fallbackPost']).replace(/\D/g, '').slice(0, 4);
+      if (serial) { serialEl.value = serial; }
+      if (post) { postEl.value = post; }
+      // Send the user to whichever field still needs an answer.
+      if (serial && !post) { postEl.focus(); } else if (!serial && post) { serialEl.focus(); }
+    })();
+  </script>
 </body>
 </html>
